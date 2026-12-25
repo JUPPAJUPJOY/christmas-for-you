@@ -364,7 +364,7 @@ button{cursor:pointer}
       <div class="ticket">
         <p class="tk-w" id="tkw"></p>
       </div>
-      <p class="sent" style="margin:0 0 4px">แคปส่งกลับมาได้เลย</p>
+      <p class="sent" id="sent" role="status" hidden></p>
       <div class="row"><button class="ghost" id="ed">แก้คำขอ</button><button class="close" data-close>ปิด</button></div>
     </div>
   </section>
@@ -1990,7 +1990,29 @@ button{cursor:pointer}
     $('ask').hidden = state.coupon; $('cpn').hidden = !state.coupon;
     $('wish').value = state.wish;
     $('tkw').textContent = state.wish;
+    sendWish();
   }
+  // ออกคูปองแล้ว คำขอจะถูกส่งเข้า Google Form ของน้องกอล์ฟ (ส่งครั้งเดียวต่อคำขอ ถ้าเน็ตหลุดจะลองใหม่เอง)
+  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdaM49Jzr0hLXuMTS2BRac_fJ86VISAopz02GBug2fSSTc64w/formResponse';
+  const FORM_FIELD = 'entry.1305581484';
+  let sending = false, sendFail = false;
+  function sendWish() {
+    if (!state.coupon || !state.wish || sending) { showSent(); return; }
+    if (store.get('cn-sent', '') === state.wish) { showSent(); return; }
+    sending = true; sendFail = false; showSent();
+    const w = state.wish;
+    fetch(FORM, {method: 'POST', mode: 'no-cors', keepalive: true, body: new URLSearchParams({[FORM_FIELD]: 'Chompunut: ' + w})})
+      .then(() => { store.set('cn-sent', w); }, () => { sendFail = true; })
+      .then(() => { sending = false; if (state.wish !== w) sendWish(); else showSent(); });
+  }
+  function showSent() {
+    const el = $('sent');
+    if (!state.coupon) { el.hidden = true; return; }
+    const ok = store.get('cn-sent', '') === state.wish;
+    el.hidden = false; el.classList.toggle('ok', ok);
+    el.textContent = ok ? 'ส่งถึงน้องกอล์ฟแล้ว ✓' : sending ? 'กำลังส่งให้น้องกอล์ฟ…' : 'ยังส่งไม่ได้ เน็ตอาจหลุด เดี๋ยวลองส่งใหม่ให้นะ';
+  }
+  addEventListener('online', () => { if (sendFail) sendWish(); });
   $('wish').addEventListener('input', e => { state.wish = e.target.value; store.set('cn-wish', {wish: state.wish, coupon: state.coupon}); });
   $('mk').addEventListener('click', () => {
     const w = $('wish').value.trim();
